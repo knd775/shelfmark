@@ -149,8 +149,18 @@ export const Header = forwardRef<HeaderHandle, HeaderProps>(
     }));
     const [shelvesEnabled, setShelvesEnabled] = useState(false);
     const [showShelves, setShowShelves] = useState(false);
+    const [shelfOutcome, setShelfOutcome] = useState('');
     useMountEffect(() => {
       if (authRequired && isAuthenticated) {
+        if (window.location.hash.startsWith('#grimmory-')) {
+          setShelfOutcome(window.location.hash.slice('#grimmory-'.length));
+          window.history.replaceState(
+            window.history.state,
+            '',
+            window.location.pathname + window.location.search,
+          );
+          setShowShelves(true);
+        }
         void shelfRequest('enabled')
           .then((result) => setShelvesEnabled(result.enabled))
           .catch(() => setShelvesEnabled(false));
@@ -699,7 +709,15 @@ export const Header = forwardRef<HeaderHandle, HeaderProps>(
         className="sticky top-0 z-40 w-full"
         style={{ background: 'var(--bg)', paddingTop: 'env(safe-area-inset-top)' }}
       >
-        {showShelves && <GrimmoryShelves onClose={() => setShowShelves(false)} />}
+        {showShelves && (
+          <GrimmoryShelves
+            outcome={shelfOutcome}
+            onClose={() => {
+              setShowShelves(false);
+              setShelfOutcome('');
+            }}
+          />
+        )}
         <div className="mx-auto max-w-full px-4 py-4 sm:px-6 lg:px-8">
           {/* When search is active: stack on mobile, side-by-side on desktop */}
           {showSearch && (

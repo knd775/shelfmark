@@ -13,11 +13,11 @@ import threading
 import time
 from contextlib import closing
 from typing import TYPE_CHECKING, Any
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlsplit
 
 import requests
 from cryptography.fernet import Fernet, InvalidToken
-from flask import jsonify, request, session
+from flask import jsonify, redirect, request, session
 
 from shelfmark.core.logger import setup_logger
 from shelfmark.core.request_helpers import get_session_db_user_id
@@ -74,9 +74,8 @@ def _api(path: str, token: str = "", body: dict | None = None) -> Any:
         allow_redirects=False,
         verify=True,
     )
-    if response.status_code == 202:
-        return None
     if response.status_code not in (200, 201):
+        logger.warning("Grimmory %s returned HTTP %d", path, response.status_code)
         raise ValueError("Grimmory request failed")
     return response.json()
 
@@ -120,7 +119,9 @@ def _start(db: sqlite3.Connection, uid: int) -> dict:
     )
     state = _api("/api/v1/auth/oidc/state")["state"]
     nonce = secrets.token_urlsafe(32)
-    pair = _api("/pair/start", body={"state": state, "nonce": nonce, "challenge": challenge})
+    # Bind the return to this Shelfmark login, even if another browser uses the same account.
+    binding = secrets.token_urlsafe(32)
+    session["grimmory_link"] = binding
     db.execute(
         "INSERT OR REPLACE INTO grimmory_pairing(user_id,origin,state,nonce,verifier,secret,expires) VALUES(?,?,?,?,?,?,?)",
         (
@@ -129,23 +130,32 @@ def _start(db: sqlite3.Connection, uid: int) -> dict:
             state,
             nonce,
             _cipher(uid).encrypt(verifier.encode()),
-            _cipher(uid).encrypt(pair["secret"].encode()),
+            hashlib.sha256(binding.encode()).digest(),
             time.time() + 240,
         ),
     )
-    return {"url": origin() + "/pair/scan?" + urlencode({"id": pair["id"]}), "pin": pair["pin"]}
+    return {
+        "url": origin() + "/pair/shelfmark",
+        "state": state,
+        "nonce": nonce,
+        "challenge": challenge,
+    }
 
 
-def _finish(db: sqlite3.Connection, uid: int) -> dict:
+def _finish(db: sqlite3.Connection, uid: int, ticket: str) -> None:
     pair = db.execute(
         "SELECT * FROM grimmory_pairing WHERE user_id=? AND origin=? AND expires>?",
         (uid, origin(), time.time()),
     ).fetchone()
-    if not pair:
-        raise ValueError("Expired pairing")
-    result = _api("/pair/poll", body={"secret": _cipher(uid).decrypt(pair["secret"]).decode()})
-    if result is None:
-        return {"pending": True}
+    binding = session.get("grimmory_link", "")
+    if (
+        not pair
+        or not binding
+        or not hmac.compare_digest(pair["secret"], hashlib.sha256(binding.encode()).digest())
+    ):
+        raise ValueError("Expired sign-in")
+    result = _api("/pair/shelfmark/exchange", body={"ticket": ticket, "state": pair["state"]})
+    session.pop("grimmory_link", None)
     db.execute("DELETE FROM grimmory_pairing WHERE user_id=?", (uid,))
     tokens = _api(
         "/api/v1/auth/oidc/callback",
@@ -168,7 +178,6 @@ def _finish(db: sqlite3.Connection, uid: int) -> dict:
             _cipher(uid).encrypt(tokens["refreshToken"].encode()),
         ),
     )
-    return {"linked": True}
 
 
 def _settings(db: sqlite3.Connection, uid: int, data: dict) -> dict:
@@ -183,8 +192,6 @@ def _settings(db: sqlite3.Connection, uid: int, data: dict) -> dict:
     if not link:
         if action == "start":
             return _start(db, uid)
-        if action == "finish":
-            return _finish(db, uid)
         return {"linked": False}
     options = _shelves(_access(db, link), link["owner"])
     selected = json.loads(link["shelves"])
@@ -241,6 +248,34 @@ def register(app: Flask, login_required: Callable) -> None:
             sqlite3.Error,
         ):
             return jsonify(error="Check your Grimmory connection and try again."), 502
+
+    @app.get("/api/grimmory/oauth2-callback")
+    @login_required
+    def grimmory_callback() -> Response:
+        uid = get_session_db_user_id(session)
+        ticket = request.args.get("ticket", "")
+        outcome = "cancelled" if request.args.get("error") else "expired"
+        if origin() and uid and len(ticket) == 43 and not request.args.get("error"):
+            try:
+                with _locks[uid % len(_locks)], closing(_db()) as db:
+                    _finish(db, uid, ticket)
+                outcome = "linked"
+            except sqlite3.IntegrityError:
+                outcome = "in-use"
+            except (
+                InvalidToken,
+                ValueError,
+                TypeError,
+                KeyError,
+                requests.RequestException,
+                sqlite3.Error,
+            ) as exc:
+                logger.warning("Grimmory sign-in failed (%s)", type(exc).__name__)
+                outcome = "failed"
+        response = redirect("/#grimmory-" + outcome, code=303)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
 
     if origin():
         threading.Thread(target=_worker, daemon=True, name="grimmory-shelves").start()

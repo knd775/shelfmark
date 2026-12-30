@@ -50,29 +50,29 @@ def test_session_pairing_and_private_selection(accounts) -> None:
         "_api",
         side_effect=[
             {"state": "state"},
-            {"id": "ticket", "secret": "poll-secret", "pin": "012345"},
-            None,
             {"code": "authorization"},
             tokens,
             {"id": 7, "username": "reader"},
         ],
     ) as api:
         start = client.post(url, json={"action": "start"}, headers=headers)
-        assert start.json == {
-            "enabled": True,
-            "pin": "012345",
-            "url": "https://books.example/pair/scan?id=ticket",
-        }
+        assert start.json["url"] == "https://books.example/pair/shelfmark"
+        assert set(start.json) == {"enabled", "url", "challenge", "state", "nonce"}
+        callback = "/api/grimmory/oauth2-callback?ticket=" + "a" * 43
+        other = client.application.test_client()
+        with other.session_transaction() as session:
+            session["db_user_id"] = 1
+        assert other.get(callback).location == "/#grimmory-failed"
         with client.session_transaction() as session:
             session["db_user_id"] = 2
-        assert client.post(url, json={"action": "finish"}, headers=headers).status_code == 502
+        assert client.get(callback).location == "/#grimmory-failed"
         with client.session_transaction() as session:
             session["db_user_id"] = 1
-        assert client.post(url, json={"action": "finish"}, headers=headers).json["pending"]
-        result = client.post(url, json={"action": "finish"}, headers=headers)
-        assert result.json == {"linked": True, "enabled": True}
+        assert client.get(callback).location == "/#grimmory-linked"
+        assert client.get(callback).location == "/#grimmory-failed"
+        assert api.call_args_list[1].kwargs["body"] == {"ticket": "a" * 43, "state": "state"}
         assert (
-            api.call_args_list[4].kwargs["body"]["redirectUri"]
+            api.call_args_list[2].kwargs["body"]["redirectUri"]
             == "https://books.example/pair/oauth2-callback"
         )
     assert b"sensitive" not in gs._link(db, 1)["refresh"]

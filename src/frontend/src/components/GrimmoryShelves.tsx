@@ -11,9 +11,10 @@ interface ShelfSettings {
   options?: { id: number; name: string }[];
   selected?: number[];
   waiting?: number;
-  pending?: boolean;
+  state?: string;
+  challenge?: string;
+  nonce?: string;
   url?: string;
-  pin?: string;
 }
 
 function isShelfSettings(data: unknown): data is ShelfSettings {
@@ -43,7 +44,16 @@ export async function shelfRequest(action: string, selected?: number[]): Promise
   return data;
 }
 
-export function GrimmoryShelves({ onClose }: { onClose: () => void }) {
+const messages: Record<string, string> = {
+  cancelled: 'Sign-in cancelled. Your account was not linked.',
+  expired: 'Sign-in expired. Please try again.',
+  'in-use':
+    'This Grimmory account is already linked. Disconnect it in the other Shelfmark account first.',
+  failed:
+    'Could not verify your Grimmory sign-in. Start a new sign-in and use this browser throughout.',
+};
+
+export function GrimmoryShelves({ onClose, outcome }: { onClose: () => void; outcome: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<ShelfSettings>();
   const [selected, setSelected] = useState<number[]>([]);
@@ -55,12 +65,26 @@ export function GrimmoryShelves({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError('');
     try {
-      let result = await shelfRequest(action, selected);
-      if (result.pending) {
-        setError('Finish signing in on the Grimmory tab, then try again.');
+      const result = await shelfRequest(action, selected);
+      if (action === 'start') {
+        if (!result.url) throw new Error('Sign-in unavailable');
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = result.url;
+        for (const key of ['state', 'nonce', 'challenge'] as const) {
+          const value = result[key];
+          if (typeof value !== 'string') throw new Error('Invalid sign-in');
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = key;
+          input.value = value;
+          form.append(input);
+        }
+        document.body.append(form);
+        form.submit();
+        form.remove();
         return;
       }
-      if (action === 'finish') result = await shelfRequest('load');
       setState(result);
       setSelected((result.selected ?? []).filter((id) => result.options?.some((s) => s.id === id)));
       setConfirm(false);
@@ -75,6 +99,7 @@ export function GrimmoryShelves({ onClose }: { onClose: () => void }) {
   useMountEffect(() => {
     dialog.current?.showModal();
     void run('load');
+    if (Object.hasOwn(messages, outcome)) setError(messages[outcome]);
   });
 
   const primary = 'rounded-lg bg-emerald-700 px-4 py-2 font-medium text-white disabled:opacity-50';
@@ -150,27 +175,7 @@ export function GrimmoryShelves({ onClose }: { onClose: () => void }) {
             </div>
           </>
         )}
-        {!confirm && state?.url && (
-          <>
-            <p>
-              The pairing page calls this device KOReader. Enter this code there to authorize
-              Shelfmark, then return here.
-            </p>
-            <p className="text-center font-mono text-2xl tracking-widest">{state.pin}</p>
-            <a
-              className="block underline"
-              target="_blank"
-              rel="noopener noreferrer"
-              href={state.url}
-            >
-              Open Grimmory sign-in ↗
-            </a>
-            <button type="button" className={primary} onClick={() => void run('finish')}>
-              Finish linking
-            </button>
-          </>
-        )}
-        {!confirm && state && !state.linked && !state.url && (
+        {!confirm && state && !state.linked && (
           <>
             <p>
               Automatically add new library imports to private shelves like Requested or Move.
@@ -187,7 +192,7 @@ export function GrimmoryShelves({ onClose }: { onClose: () => void }) {
         )}
         {busy && <p role="status">Contacting Grimmory…</p>}
         {error && <p role="alert">{error}</p>}
-        {error && !confirm && (
+        {error && !confirm && !state && (
           <div className="flex justify-between">
             <button type="button" onClick={() => void run('load')}>
               Reload settings
