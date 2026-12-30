@@ -1,0 +1,26 @@
+name: Grimmory integration
+on:
+  push:
+    branches: [grimmory]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    if: github.repository == 'knd775/shelfmark'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          python-version: '3.14'
+      - run: uv run --frozen --group dev pytest -n 2 tests/download/test_grimmory.py tests/download/test_output_ignored_files.py tests/core/test_library*.py tests/core/test_metadata_search_library.py
+      - name: Publish amd64 image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image=ghcr.io/knd775/shelfmark
+          docker build -f Dockerfile.grimmory -t "$image:$GITHUB_SHA" -t "$image:grimmory" .
+          docker push "$image:$GITHUB_SHA"
+          docker push "$image:grimmory"

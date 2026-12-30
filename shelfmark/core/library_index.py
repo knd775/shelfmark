@@ -59,6 +59,13 @@ _lock = threading.Lock()
 _cache: dict[str, _CacheSlot] = {}
 
 
+def invalidate_provider(name: str) -> None:
+    """Recheck a library on the next lookup after a direct upload."""
+    with _lock:
+        if name in _cache:
+            _cache[name].fetched_at = float("-inf")
+
+
 def _slot(provider_name: str) -> _CacheSlot:
     with _lock:
         return _cache.setdefault(provider_name, _CacheSlot())

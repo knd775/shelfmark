@@ -302,6 +302,23 @@ def _booklore_format_error(rejected_files: list[Path]) -> str:
     )
 
 
+def _needs_review(policy: str, files: list[Path], task: DownloadTask) -> bool:
+    if policy not in {"packs", "multiple"}:
+        return False
+    # An explicit pack flag survives even when a release contains one archive.
+    # An inspected plan can shrink to one book after the reader skips files.
+    if task.multi_book and not task.book_plan:
+        return True
+    if len(files) <= 1:
+        return False
+    if policy == "multiple":
+        return True
+    # Only bypass review for unambiguous alternate formats of the same file.
+    return len({path.with_suffix("") for path in files}) != 1 or len(
+        {path.suffix.lower() for path in files}
+    ) != len(files)
+
+
 def _post_process_booklore(
     temp_file: Path,
     task: DownloadTask,
@@ -389,6 +406,12 @@ def _post_process_booklore(
             status_callback("error", error_message)
             return None
 
+        if not booklore_config.upload_to_bookdrop and _needs_review(
+            str(core_config.config.get("BOOKLORE_PACK_POLICY", "never")), prepared.files, task
+        ):
+            booklore_config = replace(
+                booklore_config, upload_to_bookdrop=True, refresh_after_upload=False
+            )
         token = booklore_login(booklore_config)
         logger.info(
             "Task %s: uploading %d file(s) to Booklore",
@@ -407,6 +430,9 @@ def _post_process_booklore(
             booklore_upload_file(booklore_config, token, file_path)
 
         if booklore_config.refresh_after_upload:
+            from shelfmark.core.library_index import invalidate_provider
+
+            invalidate_provider("grimmory")
             try:
                 booklore_refresh_library(booklore_config, token)
             except BookloreError as e:
@@ -457,6 +483,8 @@ def _post_process_booklore(
         message = f"Uploaded to {BOOKLORE_DISPLAY_NAME}"
         if len(prepared.files) > 1:
             message = f"Uploaded to {BOOKLORE_DISPLAY_NAME} ({len(prepared.files)} files)"
+        if booklore_config.upload_to_bookdrop:
+            message = f"Sent {len(prepared.files)} file(s) to Grimmory Bookdrop for review"
         status_callback("complete", message)
         success = True
         output_path = f"booklore://{task.task_id}"

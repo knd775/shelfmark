@@ -1,0 +1,7 @@
+# Keep the frontend, dependencies and entrypoint of the matching upstream release.
+FROM ghcr.io/calibrain/shelfmark:v1.9.1@sha256:6dfa08d02fa72876f3420d39ab482dbe9613a09998d00048dd9ae26b5a297267
+LABEL org.opencontainers.image.source="https://github.com/knd775/shelfmark"
+COPY shelfmark/config/settings.py /app/shelfmark/config/
+COPY shelfmark/core/library_index.py /app/shelfmark/core/
+COPY shelfmark/core/library_providers/__init__.py shelfmark/core/library_providers/grimmory.py /app/shelfmark/core/library_providers/
+COPY shelfmark/download/outputs/booklore.py /app/shelfmark/download/outputs/

@@ -394,6 +394,12 @@ def _clear_metadata_cache(current_values: dict) -> dict:
         }
 
 
+def _test_grimmory_library(current_values: dict[str, Any] | None = None) -> dict[str, Any]:
+    from shelfmark.core import library_index
+
+    return library_index.test_connection("grimmory", current_values)
+
+
 def _test_calibre_library(current_values: dict[str, Any] | None = None) -> dict[str, Any]:
     """Action-button callback: read the Calibre database and count the books."""
     from shelfmark.core import library_index
@@ -452,6 +458,18 @@ def general_settings() -> list[SettingsField]:
             label="Audiobook Library URL",
             description="Adds a separate navigation button for your audiobook library (Audiobookshelf, Plex, etc). When both URLs are set, icons are shown instead of text.",
             placeholder="http://audiobookshelf:8080",
+        ),
+        CheckboxField(
+            key="LIBRARY_CHECK_GRIMMORY_ENABLED",
+            label="Mark ebooks already in Grimmory",
+            description="Check all libraries visible to the saved Grimmory account in Downloads. All Shelfmark users share these ownership badges.",
+            default=False,
+        ),
+        ActionButton(
+            key="test_grimmory_library",
+            label="Test Grimmory library",
+            description="Refresh the ebook index using the saved Downloads credentials.",
+            callback=_test_grimmory_library,
         ),
         CheckboxField(
             key="LIBRARY_CHECK_CALIBRE_ENABLED",
@@ -1345,6 +1363,21 @@ def download_settings() -> list[SettingsField]:
             ],
             default="library",
             show_when={"field": "BOOKS_OUTPUT_MODE", "value": "booklore"},
+        ),
+        SelectField(
+            key="BOOKLORE_PACK_POLICY",
+            label="Bookdrop review",
+            description="Choose which releases go to Bookdrop after extraction and file selection. Other books go directly to the selected library.",
+            options=[
+                {"value": "never", "label": "Import everything directly"},
+                {"value": "packs", "label": "Review collections and ambiguous releases"},
+                {"value": "multiple", "label": "Review all multi-file releases and marked packs"},
+            ],
+            default="never",
+            show_when=[
+                {"field": "BOOKS_OUTPUT_MODE", "value": "booklore"},
+                {"field": "BOOKLORE_DESTINATION", "value": "library"},
+            ],
         ),
         SelectField(
             key="BOOKLORE_LIBRARY_ID",

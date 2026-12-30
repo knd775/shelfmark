@@ -3,6 +3,12 @@
 Shelfmark can mark search results you already own, so you do not download a second copy
 of a book that is already on your shelf. The check is read only and off by default.
 
+## Grimmory
+
+Save the Grimmory connection in Downloads, then enable **Mark ebooks already in Grimmory** in General. The shared index covers the libraries visible to that account. Limit it to books all Shelfmark users may see. Physical copies and audio-only titles do not count. Use **Test Grimmory library** to refresh after a manual import. Direct uploads invalidate the cache, and external changes can take ten minutes to appear. Existing automation rules determine when requests are reconciled.
+
+With **Specific Library** selected, **Bookdrop review** controls each release after extraction, format filtering and skipped files. The default imports everything directly. **Review collections and ambiguous releases** sends multiple files to Bookdrop unless they share a directory and basename with different extensions. **Review all multi-file releases and marked packs** also reviews alternate formats. Both review policies respect the explicit multi-book toggle. A single file containing several works needs that toggle. Selecting Bookdrop as the main destination always sends every upload there. No extra files are downloaded for this check.
+
 ## Calibre
 
 Point Shelfmark at the `metadata.db` of a Calibre library (Calibre, Calibre-Web,
