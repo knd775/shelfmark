@@ -394,12 +394,6 @@ def _clear_metadata_cache(current_values: dict) -> dict:
         }
 
 
-def _test_grimmory_library() -> dict[str, Any]:
-    from shelfmark.core import library_index
-
-    return library_index.test_connection("grimmory", None)
-
-
 def _test_calibre_library(current_values: dict[str, Any] | None = None) -> dict[str, Any]:
     """Action-button callback: read the Calibre database and count the books."""
     from shelfmark.core import library_index
@@ -412,6 +406,12 @@ def _test_audiobookshelf_library(current_values: dict[str, Any] | None = None) -
     from shelfmark.core import library_index
 
     return library_index.test_connection("audiobookshelf", current_values)
+
+
+def _test_grimmory_library() -> dict[str, Any]:
+    from shelfmark.core import library_index
+
+    return library_index.test_connection("grimmory", None)
 
 
 def _preview_cross_format_tags(current_values: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -458,18 +458,6 @@ def general_settings() -> list[SettingsField]:
             label="Audiobook Library URL",
             description="Adds a separate navigation button for your audiobook library (Audiobookshelf, Plex, etc). When both URLs are set, icons are shown instead of text.",
             placeholder="http://audiobookshelf:8080",
-        ),
-        CheckboxField(
-            key="LIBRARY_CHECK_GRIMMORY_ENABLED",
-            label="Mark ebooks already in Grimmory",
-            description="Check all libraries visible to the saved Grimmory account in Downloads. All Shelfmark users share these ownership badges.",
-            default=False,
-        ),
-        ActionButton(
-            key="test_grimmory_library",
-            label="Test Grimmory library",
-            description="Refresh the ebook index using the saved Downloads credentials.",
-            callback=_test_grimmory_library,
         ),
         CheckboxField(
             key="LIBRARY_CHECK_CALIBRE_ENABLED",
@@ -530,6 +518,18 @@ def general_settings() -> list[SettingsField]:
             label="Test Audiobookshelf library",
             description="Check that Shelfmark can reach Audiobookshelf and count the items.",
             callback=_test_audiobookshelf_library,
+        ),
+        CheckboxField(
+            key="LIBRARY_CHECK_GRIMMORY_ENABLED",
+            label="Mark books already in your Grimmory library",
+            description="Check all libraries visible to the saved Grimmory account in Downloads. All Shelfmark users share these ownership badges.",
+            default=False,
+        ),
+        ActionButton(
+            key="test_grimmory_library",
+            label="Test Grimmory library",
+            description="Refresh the ebook index using the saved Downloads credentials.",
+            callback=_test_grimmory_library,
         ),
         HeadingField(
             key="cross_format_heading",
