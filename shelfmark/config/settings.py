@@ -394,10 +394,10 @@ def _clear_metadata_cache(current_values: dict) -> dict:
         }
 
 
-def _test_grimmory_library(current_values: dict[str, Any] | None = None) -> dict[str, Any]:
+def _test_grimmory_library() -> dict[str, Any]:
     from shelfmark.core import library_index
 
-    return library_index.test_connection("grimmory", current_values)
+    return library_index.test_connection("grimmory", None)
 
 
 def _test_calibre_library(current_values: dict[str, Any] | None = None) -> dict[str, Any]:

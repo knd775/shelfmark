@@ -14,7 +14,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
           python-version: '3.14'
-      - run: uv run --frozen --group dev pytest -n 2 tests/download/test_grimmory.py tests/download/test_output_ignored_files.py tests/core/test_library*.py tests/core/test_metadata_search_library.py
+      - run: uv run --frozen --group dev pytest -n 2 tests/download/test_grimmory.py tests/download/test_output_ignored_files.py tests/core/test_library*.py tests/core/test_metadata_search_library.py tests/core/test_action_secrets.py
       - name: Publish amd64 image
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
