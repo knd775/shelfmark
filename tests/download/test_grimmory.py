@@ -96,10 +96,12 @@ def test_destination(
         ),
         patch.object(booklore, "booklore_login", return_value="token"),
         patch.object(booklore, "booklore_upload_file") as upload,
+        patch("shelfmark.core.grimmory_shelves.enqueue") as enqueue,
         patch.object(booklore, "booklore_refresh_library") as refresh,
     ):
         result = booklore.process_booklore_output(tmp_path, task, Event(), lambda *_: None)
     assert result
     assert upload.call_count == len(names)
+    assert enqueue.call_count == (0 if review else len(names))
     assert all(call.args[0].upload_to_bookdrop == review for call in upload.call_args_list)
     assert refresh.called != review

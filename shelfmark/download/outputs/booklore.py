@@ -428,6 +428,10 @@ def _post_process_booklore(
                 f"Uploading to {BOOKLORE_DISPLAY_NAME} ({index}/{len(prepared.files)})",
             )
             booklore_upload_file(booklore_config, token, file_path)
+            if not booklore_config.upload_to_bookdrop:
+                from shelfmark.core.grimmory_shelves import enqueue
+
+                enqueue(task, booklore_config.library_id, file_path)
 
         if booklore_config.refresh_after_upload:
             from shelfmark.core.library_index import invalidate_provider

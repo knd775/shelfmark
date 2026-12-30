@@ -14,6 +14,7 @@ import { getActivityBadgeState } from '../utils/activityBadge';
 import { withBasePath } from '../utils/basePath';
 import { isRecord } from '../utils/objectHelpers';
 import { DropdownList } from './DropdownList';
+import { GrimmoryShelves, shelfRequest } from './GrimmoryShelves';
 import type { SearchBarHandle } from './SearchBar';
 import { SearchBar } from './SearchBar';
 
@@ -146,6 +147,15 @@ export const Header = forwardRef<HeaderHandle, HeaderProps>(
         searchBarRef.current?.submit();
       },
     }));
+    const [shelvesEnabled, setShelvesEnabled] = useState(false);
+    const [showShelves, setShowShelves] = useState(false);
+    useMountEffect(() => {
+      if (authRequired && isAuthenticated) {
+        void shelfRequest('enabled')
+          .then((result) => setShelvesEnabled(result.enabled))
+          .catch(() => setShelvesEnabled(false));
+      }
+    });
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [isClosing, setIsClosing] = useState(false);
     const [shouldAnimateIn, setShouldAnimateIn] = useState(false);
@@ -535,6 +545,18 @@ export const Header = forwardRef<HeaderHandle, HeaderProps>(
                   <span>Report a Bug</span>
                 </a>
 
+                {shelvesEnabled && (
+                  <button
+                    type="button"
+                    className="hover-surface w-full px-4 py-2 text-left text-sm"
+                    onClick={() => {
+                      closeDropdown();
+                      setShowShelves(true);
+                    }}
+                  >
+                    Grimmory shelves
+                  </button>
+                )}
                 {/* Settings Button */}
                 {renderSettingsButton('menu')}
 
@@ -677,6 +699,7 @@ export const Header = forwardRef<HeaderHandle, HeaderProps>(
         className="sticky top-0 z-40 w-full"
         style={{ background: 'var(--bg)', paddingTop: 'env(safe-area-inset-top)' }}
       >
+        {showShelves && <GrimmoryShelves onClose={() => setShowShelves(false)} />}
         <div className="mx-auto max-w-full px-4 py-4 sm:px-6 lg:px-8">
           {/* When search is active: stack on mobile, side-by-side on desktop */}
           {showSearch && (

@@ -1,7 +1,35 @@
-# Keep the frontend, dependencies and entrypoint of the matching upstream release.
+ARG TARGETPLATFORM
+ARG TARGETARCH
+ARG BUILDPLATFORM
+ARG BUILDARCH
+
+# Frontend build stage.
+FROM --platform=$BUILDPLATFORM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS frontend-builder
+
+# Helpful debug output to see what platforms BuildKit thinks it's using
+RUN echo "BUILDPLATFORM=$BUILDPLATFORM BUILDARCH=$BUILDARCH TARGETPLATFORM=$TARGETPLATFORM TARGETARCH=$TARGETARCH"
+
+WORKDIR /frontend
+
+# Copy frontend package files
+COPY src/frontend/package*.json ./
+
+# Install dependencies (cache mount for faster rebuilds)
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci
+
+# Copy frontend source
+COPY src/frontend/ ./
+
+RUN npm run build
+
+# Use the release runtime and overlay the fork's frontend and backend changes.
 FROM ghcr.io/calibrain/shelfmark:v1.9.1@sha256:6dfa08d02fa72876f3420d39ab482dbe9613a09998d00048dd9ae26b5a297267
 LABEL org.opencontainers.image.source="https://github.com/knd775/shelfmark"
 COPY shelfmark/config/settings.py /app/shelfmark/config/
 COPY shelfmark/core/library_index.py /app/shelfmark/core/
 COPY shelfmark/core/library_providers/__init__.py shelfmark/core/library_providers/grimmory.py /app/shelfmark/core/library_providers/
 COPY shelfmark/download/outputs/booklore.py /app/shelfmark/download/outputs/
+COPY --from=frontend-builder /frontend/dist /app/frontend-dist
+COPY shelfmark/main.py /app/shelfmark/
+COPY shelfmark/core/grimmory_shelves.py shelfmark/core/user_db.py /app/shelfmark/core/

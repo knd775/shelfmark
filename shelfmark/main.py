@@ -459,6 +459,11 @@ def login_required(
     return decorated_function
 
 
+if user_db is not None:
+    from shelfmark.core import grimmory_shelves
+
+    grimmory_shelves.register(app, login_required)
+
 _debug_hooks: DebugHooks | None = None
 if _is_debug_enabled():
     import subprocess

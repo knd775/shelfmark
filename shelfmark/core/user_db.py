@@ -47,6 +47,27 @@ CREATE TABLE IF NOT EXISTS users (
     session_nonce TEXT
 );
 
+CREATE TABLE IF NOT EXISTS grimmory_pairing (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    origin TEXT NOT NULL, state TEXT NOT NULL, nonce TEXT NOT NULL,
+    verifier BLOB NOT NULL, secret BLOB NOT NULL, expires REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS grimmory_links (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    origin TEXT NOT NULL, owner INTEGER NOT NULL, username TEXT NOT NULL,
+    refresh BLOB NOT NULL, shelves TEXT NOT NULL DEFAULT '[]',
+    UNIQUE(origin, owner)
+);
+
+CREATE TABLE IF NOT EXISTS grimmory_delivery (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES grimmory_links(user_id) ON DELETE CASCADE,
+    library_id INTEGER NOT NULL, digest TEXT NOT NULL, size INTEGER NOT NULL,
+    created REAL NOT NULL, due REAL NOT NULL DEFAULT 0, attempt INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(user_id,library_id,digest)
+);
+
 CREATE TABLE IF NOT EXISTS user_settings (
     user_id       INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     settings_json TEXT NOT NULL DEFAULT '{}'
