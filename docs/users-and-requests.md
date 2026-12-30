@@ -143,17 +143,3 @@ A button next to History opens **Rejected**: every rejected request, including o
 Every card shows the format as a coloured pill: **Audiobook** or **Ebook** on a request, or the file format (EPUB, M4B, MP3) once a release is chosen or downloaded. Audio is violet and ebooks are orange.
 
 Admin actions taken by scripts or automation carry an admin note starting `[auto]`, for example `[auto] Already in the library.`, so they can be told apart from decisions a person made.
-
-## Personal Grimmory shelves
-
-Set `GRIMMORY_PAIR_ORIGIN` on Shelfmark to the public HTTPS origin of the same Grimmory server used for API uploads, for example `https://books.example.org`. Run the Grimmory companion with Shelfmark browser support at `/pair/` and set its `SHELFMARK_ORIGIN` to the exact public Shelfmark HTTPS origin, for example `https://shelfmark.example.org`. Enable OIDC in Grimmory and register the companion callback `https://books.example.org/pair/oauth2-callback` on the Grimmory client. Leave this variable unset to disable the feature. Each reader needs a Shelfmark login, library access and Grimmory download permission.
-
-1. Create private shelves in Grimmory, for example **Requested** and **Move**.
-2. Open the Shelfmark user menu and choose **Grimmory shelves → Link Grimmory**. Sign in with your Grimmory identity provider in the same tab.
-3. Shelfmark reopens the shelf picker automatically. Select one or more private shelves and save. For automatic device downloads choose the same **Move** shelf in KOReader under **Download Configuration → Source Shelves**.
-
-Direct imports use the requester’s account even when an admin fulfills the request. For downloads without a request, Shelfmark uses the download owner. Each Grimmory account can link to one Shelfmark user. The shared uploader still handles the import. Personal shelf assignments require a separate renewable Grimmory session with the reader’s full permissions. Shelfmark encrypts the refresh token using a key derived from its persisted Flask secret. Protect the config volume and backups.
-
-Shelfmark checks the selected library after upload and streams size-matched files from Grimmory to compare their SHA-256 digests. A unique matching book goes onto the selected private shelves. Unconfirmed imports retry for up to 24 hours across restarts. Check the pending count in the menu. Modified files, ambiguous copies, missing permissions or an expired session may require manual shelving. BookDrop submissions, existing library entries and earlier downloads are excluded.
-
-Changes apply to pending and future assignments. Clear the selection to cancel pending assignments. **Disconnect** also removes the stored link. Neither action removes books already on a shelf.
